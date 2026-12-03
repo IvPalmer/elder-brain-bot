@@ -1,6 +1,7 @@
 """Test Claude SDK integration."""
 
 import asyncio
+import json
 import os
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -365,6 +366,31 @@ class TestClaudeSDKManager:
 
         assert len(captured_options) == 1
         assert captured_options[0].max_budget_usd == config.claude_max_cost_per_request
+
+    async def test_execute_command_hides_claude_attribution(self, sdk_manager):
+        """Commits and PRs from the bot carry no Claude co-author (#794)."""
+        captured_options = []
+        mock_factory = _mock_client_factory(
+            _make_assistant_message("Test response"),
+            _make_result_message(),
+            capture_options=captured_options,
+        )
+
+        with patch(
+            "src.claude.sdk_integration.ClaudeSDKClient", side_effect=mock_factory
+        ):
+            await sdk_manager.execute_command(
+                prompt="Test prompt",
+                working_directory=Path("/test"),
+            )
+
+        assert len(captured_options) == 1
+        settings = json.loads(captured_options[0].settings)
+        assert settings["attribution"] == {
+            "commit": "",
+            "pr": "",
+            "sessionUrl": False,
+        }
 
     async def test_execute_command_no_resume_for_new_session(self, sdk_manager):
         """Test that resume is not set for new sessions."""
