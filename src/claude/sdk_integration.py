@@ -1,6 +1,7 @@
 """Claude Code Python SDK integration."""
 
 import asyncio
+import json
 import os
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -42,6 +43,13 @@ from .exceptions import (
 from .monitor import _is_claude_internal_path, check_bash_directory_boundary
 
 logger = structlog.get_logger()
+
+# No Claude co-author trailer, PR footer or session link in commits and PRs
+# the bot makes (operator, elder-brain#794). Passed as flag settings because
+# setting_sources=["project"] skips ~/.claude/settings.json.
+NO_ATTRIBUTION_SETTINGS = json.dumps(
+    {"attribution": {"commit": "", "pr": "", "sessionUrl": False}}
+)
 
 
 def filter_denied_tools(
@@ -284,6 +292,7 @@ class ClaudeSDKManager:
                 },
                 system_prompt=base_prompt,
                 setting_sources=["project"],
+                settings=NO_ATTRIBUTION_SETTINGS,
                 stderr=_stderr_callback,
             )
 
